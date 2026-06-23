@@ -12,8 +12,9 @@ const deriveTaskStatus = (steps: Step[], current: Task['status']): Task['status'
 };
 
 export const usePlans = () => {
-  const [plans, setPlans] = useState<Plan[]>(() => loadState().plans);
-  const [activePlanId, setActivePlanId] = useState<string | null>(() => loadState().activePlanId);
+  const [initialState] = useState(loadState);
+  const [plans, setPlans] = useState<Plan[]>(initialState.plans);
+  const [activePlanId, setActivePlanId] = useState<string | null>(initialState.activePlanId);
 
   useEffect(() => {
     saveState({ plans, activePlanId });
@@ -83,9 +84,12 @@ export const usePlans = () => {
   );
 
   const applyGeneratedPlan = useCallback(
-    (tasks: Task[], summary: WorkspaceSummary) =>
-      mutateActive((plan) => ({ ...plan, tasks, summary })),
-    [mutateActive]
+    (tasks: Task[], summary: WorkspaceSummary, planId?: string) => {
+      const target = planId ?? activePlanId;
+      if (!target) return;
+      mutatePlan(target, (plan) => ({ ...plan, tasks, summary }));
+    },
+    [activePlanId, mutatePlan]
   );
 
   const addTask = useCallback(

@@ -38,11 +38,13 @@ const App: React.FC = () => {
 
   const performAnalysis = async (screenshotBase64?: string) => {
     if (!activePlan?.goal.trim()) return;
+    const targetPlanId = activePlan.id;
+    const goal = activePlan.goal;
     setAnalysisStep(AnalysisStep.ANALYZING);
     setError(null);
     try {
-      const result = await generateIntelligentPlan(activePlan.goal, screenshotBase64);
-      applyGeneratedPlan(result.tasks, result.summary);
+      const result = await generateIntelligentPlan(goal, screenshotBase64);
+      applyGeneratedPlan(result.tasks, result.summary, targetPlanId);
       setAnalysisStep(AnalysisStep.READY);
       setIsPolicyBlocked(false);
     } catch (err) {
@@ -58,8 +60,9 @@ const App: React.FC = () => {
     setIsPolicyBlocked(false);
     setError(null);
 
+    let stream: MediaStream | null = null;
     try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({
+      stream = await navigator.mediaDevices.getDisplayMedia({
         video: { displaySurface: 'monitor' },
         audio: false,
       });
@@ -77,6 +80,7 @@ const App: React.FC = () => {
 
       const screenshotBase64 = canvas.toDataURL('image/png').split(',')[1];
       stream.getTracks().forEach((track) => track.stop());
+      stream = null;
 
       await performAnalysis(screenshotBase64);
     } catch (err) {
@@ -90,6 +94,8 @@ const App: React.FC = () => {
         setAnalysisStep(AnalysisStep.IDLE);
         setError('Could not capture screen. Grant permissions or use "Plan Without Scan".');
       }
+    } finally {
+      stream?.getTracks().forEach((track) => track.stop());
     }
   };
 
