@@ -1,13 +1,39 @@
 
 import { GoogleGenAI, Type } from "@google/genai";
 import { Task, WorkspaceSummary, WebResource } from "./types";
+import { uid } from "./utils";
 
 const API_KEY = process.env.API_KEY || "";
+
+interface RawTask {
+  id?: string;
+  title?: string;
+  description?: string;
+  category?: string;
+  steps?: string[];
+}
+
+interface RawSummary {
+  detectedApps?: string[];
+  intent?: string;
+  recommendedResources?: WebResource[];
+}
+
+interface RawResult {
+  summary?: RawSummary;
+  tasks?: RawTask[];
+}
 
 export const generateIntelligentPlan = async (
   goal: string,
   screenshotBase64?: string
 ): Promise<{ tasks: Task[]; summary: WorkspaceSummary }> => {
+  if (!API_KEY) {
+    throw new Error(
+      "Missing Gemini API key. Set GEMINI_API_KEY in .env.local to generate AI plans."
+    );
+  }
+
   const ai = new GoogleGenAI({ apiKey: API_KEY });
 
   const systemPrompt = `
@@ -22,18 +48,14 @@ export const generateIntelligentPlan = async (
 
   const userPrompt = `Goal: "${goal}"${screenshotBase64 ? "\n\nI have attached a snapshot of my current workspace. Please analyze what's open." : ""}`;
 
-  const contents: any = {
-    parts: [{ text: userPrompt }]
+  const contents = {
+    parts: [
+      { text: userPrompt },
+      ...(screenshotBase64
+        ? [{ inlineData: { data: screenshotBase64, mimeType: 'image/png' } }]
+        : []),
+    ],
   };
-
-  if (screenshotBase64) {
-    contents.parts.push({
-      inlineData: {
-        data: screenshotBase64,
-        mimeType: 'image/png'
-      }
-    });
-  }
 
   const response = await ai.models.generateContent({
     model: 'gemini-3-flash-preview',
@@ -84,34 +106,39 @@ export const generateIntelligentPlan = async (
     }
   });
 
-  const result = JSON.parse(response.text || "{}");
-  
-  // Extract URLs from grounding metadata if JSON didn't include enough, 
-  // though we asked for them in the schema.
+  const result = JSON.parse(response.text || "{}") as RawResult;
+  const summary = result.summary ?? {};
+
   const groundingResources: WebResource[] = [];
   const chunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks;
   if (chunks) {
-    chunks.forEach((chunk: any) => {
-      if (chunk.web) {
+    chunks.forEach((chunk) => {
+      if (chunk.web?.uri) {
         groundingResources.push({
           title: chunk.web.title || "Reference",
-          uri: chunk.web.uri
+          uri: chunk.web.uri,
         });
       }
     });
   }
 
-  // Merge resources
-  const finalResources = [...(result.summary.recommendedResources || []), ...groundingResources]
+  const finalResources = [...(summary.recommendedResources ?? []), ...groundingResources]
     .filter((v, i, a) => a.findIndex(t => t.uri === v.uri) === i)
     .slice(0, 6);
 
   return {
-    tasks: (result.tasks || []).map((t: any) => ({ ...t, status: 'pending' })),
+    tasks: (result.tasks ?? []).map<Task>((t) => ({
+      id: t.id || uid(),
+      title: t.title ?? 'Untitled task',
+      description: t.description ?? '',
+      category: t.category ?? 'General',
+      status: 'pending',
+      steps: (t.steps ?? []).map((text) => ({ id: uid(), text, done: false })),
+    })),
     summary: {
-      detectedApps: result.summary.detectedApps,
-      intent: result.summary.intent,
-      resources: finalResources
-    }
+      detectedApps: summary.detectedApps ?? [],
+      intent: summary.intent ?? '',
+      resources: finalResources,
+    },
   };
 };
