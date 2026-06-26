@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { RocketLaunchIcon } from '@heroicons/react/24/outline';
 import { AnalysisStep } from './types';
-import { generateIntelligentPlan } from './geminiService';
+import { generatePlan } from './llmService';
+import { getProvider } from './llmProviders';
 import { usePlans } from './usePlans';
+import { useSettings } from './useSettings';
 import PlanSidebar from './components/PlanSidebar';
 import GoalComposer from './components/GoalComposer';
 import RoadmapView from './components/RoadmapView';
+import SettingsModal from './components/SettingsModal';
 
 const App: React.FC = () => {
   const {
@@ -26,6 +29,8 @@ const App: React.FC = () => {
     deleteStep,
   } = usePlans();
 
+  const { settings, updateSettings, isOpen: settingsOpen, openSettings, closeSettings } = useSettings();
+
   const [analysisStep, setAnalysisStep] = useState<AnalysisStep>(AnalysisStep.IDLE);
   const [isPolicyBlocked, setIsPolicyBlocked] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,7 +48,7 @@ const App: React.FC = () => {
     setAnalysisStep(AnalysisStep.ANALYZING);
     setError(null);
     try {
-      const result = await generateIntelligentPlan(goal, screenshotBase64);
+      const result = await generatePlan(settings, goal, screenshotBase64);
       applyGeneratedPlan(result.tasks, result.summary, targetPlanId);
       setAnalysisStep(AnalysisStep.READY);
       setIsPolicyBlocked(false);
@@ -116,6 +121,15 @@ const App: React.FC = () => {
         onSelect={selectPlan}
         onCreate={() => createPlan()}
         onDelete={deletePlan}
+        onOpenSettings={openSettings}
+        providerName={getProvider(settings.providerId)?.name ?? settings.providerId}
+      />
+
+      <SettingsModal
+        isOpen={settingsOpen}
+        settings={settings}
+        onSave={updateSettings}
+        onClose={closeSettings}
       />
 
       <main className="flex-grow p-5 md:p-10 overflow-y-auto max-h-screen">
