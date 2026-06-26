@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   XMarkIcon,
   EyeIcon,
@@ -25,9 +25,12 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
   const [draft, setDraft] = useState<LLMSettings>(settings);
   const [showKey, setShowKey] = useState(false);
   const [saved, setSaved] = useState(false);
+  const prevOpenRef = useRef(isOpen);
 
   useEffect(() => {
-    if (isOpen) {
+    const justOpened = isOpen && !prevOpenRef.current;
+    prevOpenRef.current = isOpen;
+    if (justOpened) {
       setDraft(settings);
       setShowKey(false);
       setSaved(false);
