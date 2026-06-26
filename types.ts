@@ -40,3 +40,23 @@ export enum AnalysisStep {
   ANALYZING = 'ANALYZING',
   READY = 'READY'
 }
+
+export type LLMProviderFormat = 'openai' | 'anthropic' | 'gemini';
+
+export interface LLMProviderDef {
+  id: string;
+  name: string;
+  format: LLMProviderFormat;
+  apiBase: string;
+  models: { id: string; name: string; vision: boolean }[];
+  defaultModel: string;
+  supportsVision: boolean;
+  headerStyle: 'bearer' | 'x-api-key';
+}
+
+export interface LLMSettings {
+  providerId: string;
+  modelId: string;
+  apiKey: string;
+  customBaseUrl: string;
+}

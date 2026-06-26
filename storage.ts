@@ -1,7 +1,9 @@
-import { Plan, Step, Task } from './types';
+import { Plan, Step, Task, LLMSettings } from './types';
 import { uid } from './utils';
+import { DEFAULT_SETTINGS } from './llmProviders';
 
 const STORAGE_KEY = 'aura.plans.v1';
+const SETTINGS_KEY = 'aura.llm-settings.v1';
 
 interface PersistedState {
   plans: Plan[];
@@ -96,4 +98,30 @@ export const createEmptyPlan = (goal = ''): Plan => {
     summary: null,
     tasks: [],
   };
+};
+
+export const loadSettings = (): LLMSettings => {
+  if (typeof localStorage === 'undefined') return { ...DEFAULT_SETTINGS };
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return { ...DEFAULT_SETTINGS };
+    const parsed = JSON.parse(raw) as Partial<LLMSettings>;
+    return {
+      providerId: parsed.providerId ?? DEFAULT_SETTINGS.providerId,
+      modelId: parsed.modelId ?? DEFAULT_SETTINGS.modelId,
+      apiKey: parsed.apiKey ?? DEFAULT_SETTINGS.apiKey,
+      customBaseUrl: parsed.customBaseUrl ?? DEFAULT_SETTINGS.customBaseUrl,
+    };
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+};
+
+export const saveSettings = (settings: LLMSettings): void => {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch (error) {
+    console.error('Failed to save LLM settings:', error);
+  }
 };
